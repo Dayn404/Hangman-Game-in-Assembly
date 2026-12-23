@@ -65,41 +65,7 @@ msg_invalid_letter DB 0DH,0AH
 msg_hidden DB 0DH,0AH,"Word: $"
 
 msg_correct DB 0DH,0AH,"Correct guess!$"
-msg_wrong DB 0DH,0AH,"Wrong guess!$"
-
-
-; =====================================================
-; FEATURE 4: DUPLICATE GUESS DETECTION
-; =====================================================
-
-; 26 elements represent A-Z
-; 0 = Not guessed
-; 1 = Already guessed
-
-guessed DB 26 DUP(0)
-
-msg_repeated DB 0DH,0AH
-             DB "You already guessed this letter!$"
-
-
-; =====================================================
-; FEATURE 5: WIN / LOSS DETECTION
-; =====================================================
-
-wrong_count DB 0
-max_attempts DB 6
-
-msg_attempts DB 0DH,0AH,"Wrong attempts: $"
-
-msg_win DB 0DH,0AH
-        DB "Congratulations! You won!$"
-
-msg_lose DB 0DH,0AH
-         DB "Game over! You lost!$"
-
-msg_answer DB 0DH,0AH
-           DB "The correct word was: $"
-
+msg_wrong DB 0DH,0AH,"Wrong guess!$" 
 
 ; Hangman drawing stages
 
@@ -151,6 +117,42 @@ stage6 DB 0DH,0AH,' +---+',0DH,0AH
        DB '/|\  |',0DH,0AH
        DB '/ \  |',0DH,0AH
        DB '=========$'
+
+
+
+; =====================================================
+; FEATURE 4: DUPLICATE GUESS DETECTION
+; =====================================================
+
+; 26 elements represent A-Z
+; 0 = Not guessed
+; 1 = Already guessed
+
+guessed DB 26 DUP(0)
+
+msg_repeated DB 0DH,0AH
+             DB "You already guessed this letter!$"
+
+
+; =====================================================
+; FEATURE 5: WIN / LOSS DETECTION
+; =====================================================
+
+wrong_count DB 0
+max_attempts DB 6
+
+msg_attempts DB 0DH,0AH,"Wrong attempts: $"
+
+msg_win DB 0DH,0AH
+        DB "Congratulations! You won!$"
+
+msg_lose DB 0DH,0AH
+         DB "Game over! You lost!$"
+
+msg_answer DB 0DH,0AH
+           DB "The correct word was: $"
+
+
 
 
 ; =====================================================
@@ -212,6 +214,14 @@ START_GAME:
 
     LEA DX,select_text
     MOV AH,9
+    INT 21H 
+    
+    MOV DL,0DH
+    MOV AH,2
+    INT 21H
+
+    MOV DL,0AH
+    MOV AH,2
     INT 21H
 
     CALL view_options_take_input
