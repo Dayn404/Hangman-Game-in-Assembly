@@ -67,6 +67,40 @@ msg_hidden DB 0DH,0AH,"Word: $"
 msg_correct DB 0DH,0AH,"Correct guess!$"
 msg_wrong DB 0DH,0AH,"Wrong guess!$" 
 
+
+; =====================================================
+; FEATURE 4: DUPLICATE GUESS DETECTION
+; =====================================================
+
+; 26 elements represent A-Z
+; 0 = Not guessed
+; 1 = Already guessed
+
+guessed DB 26 DUP(0)
+
+msg_repeated DB 0DH,0AH
+             DB "You already guessed this letter!$"
+
+
+; =====================================================
+; FEATURE 5: WIN / LOSS DETECTION
+; =====================================================
+
+wrong_count DB 0
+max_attempts DB 6
+
+msg_attempts DB 0DH,0AH,"Wrong attempts: $"
+
+msg_win DB 0DH,0AH
+        DB "Congratulations! You won!$"
+
+msg_lose DB 0DH,0AH
+         DB "Game over! You lost!$"
+
+msg_answer DB 0DH,0AH
+           DB "The correct word was: $" 
+           
+           
 ; Hangman drawing stages
 
 stage0 DB 0DH,0AH,' +---+',0DH,0AH
@@ -117,40 +151,6 @@ stage6 DB 0DH,0AH,' +---+',0DH,0AH
        DB '/|\  |',0DH,0AH
        DB '/ \  |',0DH,0AH
        DB '=========$'
-
-
-
-; =====================================================
-; FEATURE 4: DUPLICATE GUESS DETECTION
-; =====================================================
-
-; 26 elements represent A-Z
-; 0 = Not guessed
-; 1 = Already guessed
-
-guessed DB 26 DUP(0)
-
-msg_repeated DB 0DH,0AH
-             DB "You already guessed this letter!$"
-
-
-; =====================================================
-; FEATURE 5: WIN / LOSS DETECTION
-; =====================================================
-
-wrong_count DB 0
-max_attempts DB 6
-
-msg_attempts DB 0DH,0AH,"Wrong attempts: $"
-
-msg_win DB 0DH,0AH
-        DB "Congratulations! You won!$"
-
-msg_lose DB 0DH,0AH
-         DB "Game over! You lost!$"
-
-msg_answer DB 0DH,0AH
-           DB "The correct word was: $"
 
 
 
@@ -260,6 +260,8 @@ WORD_SELECTION:
 ; MAIN GAME LOOP
 ; =====================================================
 
+CALL clear_screen
+
 GAME_LOOP:
 
     CALL display_word
@@ -305,6 +307,8 @@ GAME_LOOP:
 
 REPEATED_GUESS:
 
+    CALL clear_screen
+
     LEA DX,msg_repeated
     MOV AH,9
     INT 21H
@@ -326,7 +330,8 @@ PROCESS_GUESS:
     ; Incorrect guess
 
     INC wrong_count
-
+       
+    CALL clear_screen   
     LEA DX,msg_wrong
     MOV AH,9
     INT 21H
@@ -337,6 +342,8 @@ PROCESS_GUESS:
 CORRECT_GUESS:
 
     INC correct_count
+    
+    CALL clear_screen
 
     LEA DX,msg_correct
     MOV AH,9
@@ -436,8 +443,18 @@ MAIN ENDP
 
 
 ; =====================================================
-; FEATURE 1: VIEW OPTIONS AND TAKE INPUT
-; =====================================================
+; FEATURE 1: VIEW OPTIONS AND TAKE INPUT               
+; ===================================================== 
+
+clear_screen PROC
+    PUSH AX
+    MOV AX, 0003H
+    INT 10H          
+    POP AX
+    RET
+clear_screen ENDP
+    
+
 
 view_options_take_input PROC
 
@@ -733,6 +750,7 @@ display_word PROC
     MOV CH,0
 
 DISPLAY_LOOP:
+
 
     MOV AL,secret_word[SI]
 
