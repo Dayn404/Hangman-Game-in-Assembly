@@ -448,8 +448,26 @@ MAIN ENDP
 
 clear_screen PROC
     PUSH AX
+    PUSH DX
     MOV AX, 0003H
-    INT 10H          
+    INT 10H
+    
+    
+    LEA DX,welcome_msg
+    MOV AH,9
+    INT 21H
+
+    ; Move to next line
+
+    MOV DL,0DH
+    MOV AH,2
+    INT 21H
+
+    MOV DL,0AH
+    MOV AH,2
+    INT 21H
+    
+    POP DX          
     POP AX
     RET
 clear_screen ENDP
