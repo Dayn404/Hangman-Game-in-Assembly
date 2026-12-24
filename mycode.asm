@@ -164,13 +164,25 @@ correct_count DB 0
 msg_score DB 0DH,0AH,"Correct guesses: $"
 msg_wrong_score DB 0DH,0AH,"Incorrect guesses: $"
 
-msg_replay DB 0DH,0AH,"Play again? (Y/N): $"
+msg_replay DB 0DH,0AH,"Play again? (Y/N) or show replay? (R): $"
 
 msg_invalid_replay DB 0DH,0AH
-                   DB "Invalid choice! Enter Y or N.$"
+                   DB "Invalid choice! Enter Y, N or R.$"
 
 msg_goodbye DB 0DH,0AH
             DB "Thank you for playing!$"
+            
+total_moves DW 0
+word_states DB 256 DUP(?)
+word_states_idx DW 0
+guesses DB 26 DUP(?)
+guess_results DB 26 DUP(?)
+
+msg_current_move_showing DB "Move: $"
+msg_your_guess_was DB "Your guess was: $"
+msg_the_guess_was_correct DB "The guess was correct!$"
+msg_the_guess_was_wrong DB "The guess was wrong$"
+msg_wordd DB "word: $" 
 
 
 .CODE
@@ -247,6 +259,9 @@ WORD_SELECTION:
 
     MOV wrong_count,0
     MOV correct_count,0
+    
+    MOV total_moves, 0
+    MOV word_states_idx, 0
 
     LEA DI,guessed
 
@@ -321,6 +336,8 @@ REPEATED_GUESS:
 ; =====================================================
 
 PROCESS_GUESS:
+     
+    CALL record_word_state 
 
     CALL check_guess
 
@@ -328,6 +345,9 @@ PROCESS_GUESS:
     JE CORRECT_GUESS
 
     ; Incorrect guess
+    
+    CALL put_wrong_guess_into_guess_results
+    CALL increase_total_moves
 
     INC wrong_count
        
@@ -340,6 +360,9 @@ PROCESS_GUESS:
 
 
 CORRECT_GUESS:
+
+    CALL put_correct_guess_into_guess_results
+    CALL increase_total_moves
 
     INC correct_count
     
@@ -419,6 +442,12 @@ REPLAY_SECTION:
 
     CMP AL,'n'
     JE EXIT_GAME
+    
+    CMP AL, 'R'
+    JE SHOW_REPLAY_OPTION
+    
+    CMP AL, 'r'
+    JE SHOW_REPLAY_OPTION
 
 
 INVALID_REPLAY:
@@ -428,6 +457,10 @@ INVALID_REPLAY:
     INT 21H
 
     JMP REPLAY_SECTION
+    
+SHOW_REPLAY_OPTION:
+    CALL show_replay
+    JMP START_GAME
 
 
 EXIT_GAME:
@@ -791,6 +824,7 @@ SHOW_LETTER:
 
 
 PRINT_CHARACTER:
+    
 
     MOV AH,2
     INT 21H
@@ -916,6 +950,8 @@ check_duplicate ENDP
 ; =====================================================
 
 check_guess PROC
+    
+    CALL put_current_guess_into_guesses
 
     PUSH BX
     PUSH CX
@@ -1160,7 +1196,7 @@ display_answer ENDP
 
 
 ; =====================================================
-; FEATURE 6: DISPLAY SCORE
+; FEATURE 6: DISPLAY SCORE AND REPLAY
 ; =====================================================
 
 display_score PROC
@@ -1194,6 +1230,316 @@ display_score PROC
     RET
 
 display_score ENDP
+
+record_word_state PROC
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    PUSH SI
+
+    XOR SI, SI
+    MOV CL, word_len
+    MOV CH, 0
+
+RECORD_LOOP:
+    MOV AL, secret_word[SI]
+    SUB AL, 'A'
+    XOR BH, BH
+    MOV BL, AL
+
+    CMP guessed[BX], 1
+    JE RECORD_LETTER
+
+    MOV DL, '_'
+    JMP SAVE_CHAR
+
+RECORD_LETTER:
+    MOV DL, secret_word[SI]
+
+SAVE_CHAR:
+    CALL put_char_into_word_states
+    INC SI
+    LOOP RECORD_LOOP
+
+    POP SI
+    POP DX
+    POP CX
+    POP BX
+    POP AX
+    RET
+record_word_state ENDP
+
+
+put_char_into_word_states PROC
+    ;input = DL
+    push SI
+    MOV SI, word_states_idx
+    MOV word_states[SI], DL
+    INC word_states_idx
+    POP SI
+    
+    ret
+ENDP  
+
+put_current_guess_into_guesses PROC
+    PUSH SI
+    PUSH AX
+    MOV SI, total_moves
+    MOV AL, current_guess
+    MOV guesses[SI], AL
+    POP AX
+    POP SI
+    
+    ret
+ENDP
+
+put_correct_guess_into_guess_results PROC
+    PUSH SI
+    
+    MOV SI, total_moves
+    MOV guess_results[SI], 1
+    
+    POP SI
+    ret
+ENDP
+
+put_wrong_guess_into_guess_results PROC
+    PUSH SI
+    
+    MOV SI, total_moves
+    MOV guess_results[SI], 0
+    
+    POP SI
+    ret
+ENDP
+
+increase_total_moves PROC
+    INC total_moves
+    ret
+ENDP
+
+show_replay PROC
+    PUSH SI
+    PUSH DI
+    PUSH CX
+    PUSH DX
+    PUSH BX
+    
+    MOV SI, 0
+    MOV DI, 0
+    MOV CX, 0
+    MOV BL, 0           ; Local wrong-guess counter
+    
+    MOV AH, 2
+    MOV DL, 10
+    INT 21h
+    
+    MOV AH, 2
+    MOV DL, 13
+    INT 21h
+    
+    main_loop:
+    
+    CMP CX, total_moves
+    JGE main_loop_end  
+    
+    CALL clear_screen
+    
+    LEA DX, msg_current_move_showing
+    MOV AH, 9
+    INT 21h
+    
+    MOV DL, CL
+    ADD DL, 48
+    MOV AH, 2
+    INT 21h
+    
+    MOV AH, 2
+    MOV DL, 10
+    INT 21h
+    
+    MOV AH, 2
+    MOV DL, 13
+    INT 21h
+
+    ; --- Show guessed letter ---
+    LEA DX, msg_your_guess_was
+    MOV AH, 9
+    INT 21h
+
+    MOV DL, guesses[SI]
+    MOV AH, 2
+    INT 21h
+
+    MOV AH, 2
+    MOV DL, 10
+    INT 21h
+
+    MOV AH, 2
+    MOV DL, 13
+    INT 21h
+
+    ; --- Show if guess was correct or wrong ---
+    CMP guess_results[SI], 1
+    JE replay_guess_correct
+
+    INC BL              ; Track local wrong guess
+
+    LEA DX, msg_the_guess_was_wrong
+    MOV AH, 9
+    INT 21h
+    JMP replay_result_done
+
+    replay_guess_correct:
+    LEA DX, msg_the_guess_was_correct
+    MOV AH, 9
+    INT 21h
+
+    replay_result_done:
+    MOV AH, 2
+    MOV DL, 10
+    INT 21h
+
+    MOV AH, 2
+    MOV DL, 13
+    INT 21h
+    ; ------------------------------------------
+    
+    LEA DX, msg_wordd
+    MOV AH, 9
+    INT 21h
+    
+    
+    word_display_loop_setup:
+    PUSH CX
+    MOV CX, 0
+    
+    word_display_loop:
+    CMP CL, word_len
+    JGE word_display_loop_end
+    
+    MOV DL, word_states[DI]
+    MOV AH, 2
+    INT 21h
+    INC CX
+    INC DI
+    JMP word_display_loop
+    
+    word_display_loop_end:
+    POP CX
+
+    ; --- Draw hangman for current replay state ---
+    CALL show_hangman_replay
+    
+    MOV AH, 2
+    MOV DL, 10
+    INT 21h
+    
+    MOV AH, 2
+    MOV DL, 13
+    INT 21h
+    
+    CALL delay_1_5s
+    
+    INC SI
+    INC CX
+    JMP main_loop
+    
+    main_loop_end:
+    
+    POP BX
+    POP DX
+    POP CX
+    POP DI
+    POP SI
+    
+    ret
+
+ENDP
+
+show_hangman_replay PROC
+    ; Input: BL = wrong guesses count so far
+    PUSH AX
+    PUSH DX
+
+    CMP BL, 0
+    JE REPLAY_DRAW0
+
+    CMP BL, 1
+    JE REPLAY_DRAW1
+
+    CMP BL, 2
+    JE REPLAY_DRAW2
+
+    CMP BL, 3
+    JE REPLAY_DRAW3
+
+    CMP BL, 4
+    JE REPLAY_DRAW4
+
+    CMP BL, 5
+    JE REPLAY_DRAW5
+
+    JMP REPLAY_DRAW6
+
+
+REPLAY_DRAW0:
+    LEA DX, stage0
+    JMP REPLAY_PRINT_DRAWING
+
+REPLAY_DRAW1:
+    LEA DX, stage1
+    JMP REPLAY_PRINT_DRAWING
+
+REPLAY_DRAW2:
+    LEA DX, stage2
+    JMP REPLAY_PRINT_DRAWING
+
+REPLAY_DRAW3:
+    LEA DX, stage3
+    JMP REPLAY_PRINT_DRAWING
+
+REPLAY_DRAW4:
+    LEA DX, stage4
+    JMP REPLAY_PRINT_DRAWING
+
+REPLAY_DRAW5:
+    LEA DX, stage5
+    JMP REPLAY_PRINT_DRAWING
+
+REPLAY_DRAW6:
+    LEA DX, stage6
+
+
+REPLAY_PRINT_DRAWING:
+    MOV AH, 9
+    INT 21H
+
+    POP DX
+    POP AX
+
+    RET
+
+ENDP 
+
+delay_1_5s PROC
+    PUSH AX
+    PUSH CX
+    PUSH DX
+
+    MOV AH, 86H      ; BIOS Wait function
+    MOV CX, 0016H    ; High word of 1,500,000 (0016E360h)
+    MOV DX, 0E360H   ; Low word of 1,500,000 (leading 0 required for hex)
+    INT 15H
+
+    POP DX
+    POP CX
+    POP AX
+    RET
+delay_1_5s ENDP
+
+
 
 
 END MAIN
